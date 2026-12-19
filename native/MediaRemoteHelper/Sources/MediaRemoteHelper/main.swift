@@ -31,6 +31,7 @@ func epochMillis() -> Double {
 final class MediaRemoteSource {
     private let controller = MediaController()
     private var lastArtworkKey = ""
+    var onSpotifyEvent: (() -> Void)?
 
     func start() {
         controller.onTrackInfoReceived = { [weak self] trackInfo in
@@ -81,11 +82,14 @@ final class MediaRemoteSource {
         }
 
         emit(["type": "mediaRemote", "track": track])
+        if payload.bundleIdentifier == SpotifySource.bundleIdentifier {
+            onSpotifyEvent?()
+        }
     }
 }
 
 final class SpotifySource {
-    private static let bundleIdentifier = "com.spotify.client"
+    static let bundleIdentifier = "com.spotify.client"
     private static let resyncInterval: TimeInterval = 2
 
     // Individual getters avoid Spotify's broken properties() AppleEvent handler.
@@ -98,6 +102,15 @@ final class SpotifySource {
     private var isPlaying = false
     private var hasTrack = false
     private var lastScriptError = ""
+    private var lastRefreshAt: TimeInterval = 0
+
+    func refreshIfNeeded() {
+        let now = Date().timeIntervalSinceReferenceDate
+        if now - lastRefreshAt < 0.25 {
+            return
+        }
+        refresh(userInfo: nil)
+    }
 
     func start() {
         DistributedNotificationCenter.default().addObserver(
@@ -136,6 +149,7 @@ final class SpotifySource {
     }
 
     private func refresh(userInfo: [AnyHashable: Any]?) {
+        lastRefreshAt = Date().timeIntervalSinceReferenceDate
         guard isRunning else {
             publish(nil)
             return
@@ -226,6 +240,9 @@ Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
 let spotify = SpotifySource()
 let mediaRemote = MediaRemoteSource()
 if ProcessInfo.processInfo.environment["MUSICVIS_SPOTIFY_DIRECT"] != "0" {
+    mediaRemote.onSpotifyEvent = { [weak spotify] in
+        spotify?.refreshIfNeeded()
+    }
     spotify.start()
 }
 mediaRemote.start()

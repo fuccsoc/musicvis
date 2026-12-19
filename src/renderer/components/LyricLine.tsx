@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { lyricLineAt } from "../../shared/lyrics";
+import { lyricMatchAt } from "../../shared/lyrics";
 import type { TrackInfo } from "../../shared/types";
 
 interface Props {
@@ -14,20 +14,25 @@ export function LyricLine({ track }: Props) {
     if (!ticking) {
       return;
     }
+    setNow(Date.now());
     const intervalId = window.setInterval(() => setNow(Date.now()), 80);
     return () => window.clearInterval(intervalId);
   }, [ticking]);
 
-  let line = "";
+  let match = { index: -1, text: "" };
   if (track) {
     const elapsed = track.playbackState === "playing" ? Math.max(0, now - track.positionUpdatedAt) / 1000 : 0;
-    line = lyricLineAt(track.lyricLines, track.position + elapsed);
+    const rawPosition = track.position + elapsed;
+    const position = track.duration > 0 ? Math.min(track.duration, rawPosition) : rawPosition;
+    match = lyricMatchAt(track.lyricLines, position);
   }
+
+  const lineKey = match.text ? `${track?.id ?? "none"}:${match.index}` : "empty";
 
   return (
     <p className="lyric-line">
-      <span key={line || "empty"} className="lyric-line-text">
-        {line}
+      <span key={lineKey} className="lyric-line-text">
+        {match.text}
       </span>
     </p>
   );

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { AppSettings, TrackInfo } from "../../shared/types";
 
 interface Props {
@@ -42,7 +43,7 @@ export function TrackInfoView({ track, settings }: Props) {
   }
 
   return (
-    <div className="track-info" style={{ fontSize: `${settings.textScale}em` }}>
+    <div className="track-info" style={{ "--text-scale": settings.textScale } as CSSProperties}>
       <h1 className="track-title">
         <TrackIcon type="song" />
         <span>{track.title}</span>

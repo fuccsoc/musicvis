@@ -13,6 +13,8 @@ export interface LyricsQuery {
 interface LyricsResponse {
   trackName?: string;
   artistName?: string;
+  albumName?: string;
+  duration?: number;
   syncedLyrics?: string | null;
   instrumental?: boolean;
 }
@@ -361,7 +363,49 @@ async function fetchExactLyrics(
   return lyricsResult(null, transientFailure);
 }
 
+function chooseLrclibSearchResult(
+  query: LyricsQuery,
+  candidate: { artist: string; title: string; album: string },
+  items: LyricsResponse[]
+): TimedLyricLine[] | null {
+  const expectedTitle = stripProviderTitleNoise(candidate.title);
+  const scored = items
+    .map((item) => {
+      const lines = parseLyricsPayload(item);
+      if (!lines) {
+        return null;
+      }
+      const titleMatches = expectedTitle !== "" && stripProviderTitleNoise(item.trackName ?? "") === expectedTitle;
+      const durationDiff =
+        query.duration > 0 && typeof item.duration === "number" && Number.isFinite(item.duration)
+          ? Math.abs(item.duration - query.duration)
+          : null;
+      if (durationDiff !== null && durationDiff > 8) {
+        return null;
+      }
+      return { lines, titleMatches, durationDiff };
+    })
+    .filter((entry): entry is { lines: TimedLyricLine[]; titleMatches: boolean; durationDiff: number | null } => Boolean(entry));
+
+  if (!scored.length) {
+    return null;
+  }
+
+  scored.sort((a, b) => {
+    if (a.titleMatches !== b.titleMatches) {
+      return a.titleMatches ? -1 : 1;
+    }
+    if (a.durationDiff !== null && b.durationDiff !== null) {
+      return a.durationDiff - b.durationDiff;
+    }
+    return 0;
+  });
+
+  return scored[0].lines;
+}
+
 async function fetchSearchLyrics(
+  query: LyricsQuery,
   candidate: { artist: string; title: string; album: string }
 ): Promise<LyricsFetchResult> {
   const attempts = [
@@ -379,12 +423,10 @@ async function fetchSearchLyrics(
     debugLog("lyrics", `lrclib search request params="${params.toString()}"`);
     const result = await fetchJson<LyricsResponse[]>(`https://lrclib.net/api/search?${params.toString()}`, lrclibHeaders, "lrclib search");
     transientFailure ||= result.transientFailure;
-    for (const item of Array.isArray(result.payload) ? result.payload : []) {
-      const lines = parseLyricsPayload(item);
-      if (lines) {
-        debugLog("lyrics", `lrclib search hit lines=${lines.length}`);
-        return lyricsResult(lines);
-      }
+    const lines = chooseLrclibSearchResult(query, candidate, Array.isArray(result.payload) ? result.payload : []);
+    if (lines) {
+      debugLog("lyrics", `lrclib search hit lines=${lines.length}`);
+      return lyricsResult(lines);
     }
   }
 
@@ -399,7 +441,7 @@ async function fetchLrclibLyrics(query: LyricsQuery): Promise<LyricsFetchResult>
         return exact;
       }
 
-      const searched = await fetchSearchLyrics(candidate);
+      const searched = await fetchSearchLyrics(query, candidate);
       return lyricsResult(searched.lines, exact.transientFailure || searched.transientFailure);
     }),
     "lrclib provider"
@@ -410,11 +452,17 @@ function chooseNeteaseSong(query: LyricsQuery, songs: NeteaseSong[]): NeteaseSon
   const album = normalizeProviderText(query.album);
   const title = stripProviderTitleNoise(query.title);
   const durationMs = query.duration > 0 ? query.duration * 1000 : 0;
+  const titleMatches = title
+    ? songs.filter((song) => stripProviderTitleNoise(song.name ?? "") === title)
+    : [];
+  if (!titleMatches.length) {
+    return null;
+  }
 
   return (
-    songs.find((song) => Boolean(album && normalizeProviderText(song.album?.name ?? "") === album)) ??
-    songs.find((song) => Boolean(durationMs && Math.abs(durationMs - (song.duration ?? 0)) < 3000)) ??
-    songs.find((song) => normalizeProviderText(song.name ?? "") === title) ??
+    titleMatches.find((song) => Boolean(album && normalizeProviderText(song.album?.name ?? "") === album)) ??
+    titleMatches.find((song) => Boolean(durationMs && Math.abs(durationMs - (song.duration ?? 0)) < 3000)) ??
+    titleMatches[0] ??
     null
   );
 }

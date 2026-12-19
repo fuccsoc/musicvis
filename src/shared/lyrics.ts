@@ -3,9 +3,14 @@ import type { TimedLyricLine } from "./types";
 // Show a line slightly before its timestamp so it lands with the vocal.
 const lyricLeadSeconds = 0.16;
 
-export function lyricLineAt(lines: TimedLyricLine[] | null | undefined, position: number): string {
+export interface LyricMatch {
+  index: number;
+  text: string;
+}
+
+export function lyricMatchAt(lines: TimedLyricLine[] | null | undefined, position: number): LyricMatch {
   if (!lines?.length || position < 0) {
-    return "";
+    return { index: -1, text: "" };
   }
 
   let low = 0;
@@ -21,5 +26,9 @@ export function lyricLineAt(lines: TimedLyricLine[] | null | undefined, position
     }
   }
 
-  return activeIndex >= 0 ? lines[activeIndex].text : "";
+  return activeIndex >= 0 ? { index: activeIndex, text: lines[activeIndex].text } : { index: -1, text: "" };
+}
+
+export function lyricLineAt(lines: TimedLyricLine[] | null | undefined, position: number): string {
+  return lyricMatchAt(lines, position).text;
 }

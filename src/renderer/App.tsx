@@ -103,7 +103,10 @@ export default function App() {
     <main
       className={appClassName}
       onMouseMove={handleMouseMove}
-      onContextMenu={() => setSettingsOpen((prev) => !prev)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setSettingsOpen((prev) => !prev);
+      }}
     >
       <BackgroundArtwork track={track} settings={settings} />
       <section className="content">

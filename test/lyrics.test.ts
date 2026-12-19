@@ -74,4 +74,28 @@ describe("lyrics cache", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(getCachedLyrics(query)).toEqual([]);
   });
+
+  it("ignores unrelated Netease search results even if duration matches", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith("https://music.xianqiao.wang/neteaseapiv2/search")) {
+        return new Response(
+          JSON.stringify({
+            result: {
+              songs: [{ id: 999, name: "青花瓷", duration: 200000, album: { name: "Wrong Album" } }]
+            }
+          })
+        );
+      }
+      if (url.startsWith("https://music.xianqiao.wang/neteaseapiv2/lyric")) {
+        return new Response(JSON.stringify({ lrc: { lyric: "[00:01.00]Wrong Chinese Lyric" } }));
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const query = { artist: "2hollis", title: "Random Song Without Lyrics", album: "2", duration: 200 };
+
+    refreshLyrics(query);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(getCachedLyrics(query)).toEqual([]);
+  });
 });

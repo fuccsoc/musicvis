@@ -209,10 +209,17 @@ export function autoScaleSpectrumBuckets(
 
 export function smoothWaveform(previous: number[], current: number[], smoothing: number): number[] {
   const clamped = Math.max(0, Math.min(0.95, smoothing));
-  const length = Math.max(previous.length, current.length);
+  const length = current.length;
   const next = new Array<number>(length);
+  const sameLength = previous.length === length;
   for (let index = 0; index < length; index += 1) {
-    const prevValue = previous[index] ?? 0;
+    let prevValue = 0;
+    if (sameLength) {
+      prevValue = previous[index] ?? 0;
+    } else if (previous.length > 0) {
+      const mappedIndex = Math.round((index * (previous.length - 1)) / Math.max(1, length - 1));
+      prevValue = previous[mappedIndex] ?? 0;
+    }
     const nextValue = current[index] ?? 0;
     next[index] = prevValue * clamped + nextValue * (1 - clamped);
   }

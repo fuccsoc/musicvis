@@ -67,4 +67,14 @@ describe("waveform math", () => {
   it("smooths waveforms", () => {
     expect(smoothWaveform([1, 0], [0, 1], 0.5)).toEqual([0.5, 0.5]);
   });
+
+  it("resizes smoothed waveforms when the target bucket count shrinks or grows", () => {
+    const shrunk = smoothWaveform([1, 1, 1, 1, 1, 1], [0, 0, 0], 0.5);
+    expect(shrunk).toEqual([0.5, 0.5, 0.5]);
+
+    const grown = smoothWaveform([1, 0], [0, 0, 0, 0], 0.5);
+    expect(grown).toHaveLength(4);
+    expect(grown[0]).toBe(0.5);
+    expect(grown[3]).toBe(0);
+  });
 });

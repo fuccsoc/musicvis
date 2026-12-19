@@ -12,7 +12,8 @@ export function BackgroundArtwork({ track, settings }: Props) {
     : "";
   const style = {
     "--waveform-color-start": settings.waveformColorStart,
-    "--waveform-color-end": settings.waveformColorEnd
+    "--waveform-color-end": settings.waveformColorEnd,
+    "--artwork-blur": `${settings.artworkBlur}px`
   } as CSSProperties;
 
   return (
@@ -21,7 +22,7 @@ export function BackgroundArtwork({ track, settings }: Props) {
         <div
           className="background-image"
           style={{
-            backgroundImage: `url('${imagePath}')`,
+            backgroundImage: `url("${imagePath}")`,
             filter: `blur(${settings.artworkBlur}px) brightness(${settings.artworkBrightness})`
           }}
         />

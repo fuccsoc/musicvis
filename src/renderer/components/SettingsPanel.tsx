@@ -63,7 +63,13 @@ export function SettingsPanel({ open, settings, onClose, onUpdate }: Props) {
   }
 
   return (
-    <aside className="settings-panel" onContextMenu={(event) => event.preventDefault()}>
+    <aside
+      className="settings-panel"
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
       <div className="settings-header">
         <h2>Visual</h2>
         <button type="button" onClick={onClose} className="settings-close" aria-label="Close settings">

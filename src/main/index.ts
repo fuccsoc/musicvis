@@ -45,7 +45,11 @@ function trackSignature(track: TrackInfo | null): string {
   }
   return [
     track.id,
+    track.title,
+    track.artist,
+    track.album,
     track.playbackState,
+    track.position,
     track.artworkPath ?? "",
     track.lyricLines.length,
     track.positionUpdatedAt
